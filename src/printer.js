@@ -1,8 +1,18 @@
 import * as doc from "prettier/doc";
 import embed from "./embed.js";
 
-const { fill, group, hardline, indent, join, line, literalline, softline } =
-  doc.builders;
+const {
+  align,
+  dedentToRoot,
+  fill,
+  group,
+  hardline,
+  indent,
+  join,
+  line,
+  literalline,
+  softline
+} = doc.builders;
 
 const ignoreStartComment = "<!-- prettier-ignore-start -->";
 const ignoreEndComment = "<!-- prettier-ignore-end -->";
@@ -464,7 +474,24 @@ function printElement(path, opts, print) {
     ) {
       return group([
         openTag,
-        fragments.map(({ printed }) => printed),
+        fragments.map(({ offset, printed, whitespace }) => {
+          if (whitespace) {
+            return printed;
+          }
+
+          // The preserved whitespace before this fragment is printed with
+          // literallines, which reset the indentation to the root. If the
+          // fragment starts its own line, align its contents to the preserved
+          // indentation so that nested lines are indented relative to it.
+          const lineStart = opts.originalText.lastIndexOf("\n", offset - 1);
+          const prefix = opts.originalText.slice(lineStart + 1, offset);
+
+          if (lineStart === -1 || !/^[\t ]*$/.test(prefix)) {
+            return printed;
+          }
+
+          return dedentToRoot(align(prefix, printed));
+        }),
         closeTag
       ]);
     }
