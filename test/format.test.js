@@ -104,3 +104,24 @@ test("xmlQuoteAttributes => double", async () => {
 
   expect(formatted).toMatchSnapshot();
 });
+
+test("xml:space => preserve applies to descendant elements", async () => {
+  const content = '<a xml:space="preserve">  <b> x </b>  </a>\n';
+  const formatted = await format(content, {
+    xmlWhitespaceSensitivity: "ignore"
+  });
+
+  expect(formatted).toEqual(content);
+});
+
+test("xml:space => default on a descendant overrides preserve", async () => {
+  const content =
+    '<a xml:space="preserve"><b xml:space="default"> x </b></a>\n';
+  const formatted = await format(content, {
+    xmlWhitespaceSensitivity: "ignore"
+  });
+
+  expect(formatted).toEqual(
+    '<a xml:space="preserve"><b xml:space="default">x</b></a>\n'
+  );
+});

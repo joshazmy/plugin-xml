@@ -26,7 +26,25 @@ function hasIgnoreRanges(comments) {
   return false;
 }
 
-function isWhitespaceIgnorable(opts, name, attributes, content) {
+// Returns the value of the xml:space attribute that applies to the current
+// element, which is inherited from the nearest ancestor that declares it.
+function getXmlSpace(path) {
+  for (const node of [path.node, ...path.ancestors]) {
+    if (node.name === "element") {
+      const attribute = node.attribute.find(
+        (attribute) => attribute && attribute.Name === "xml:space"
+      );
+
+      if (attribute) {
+        return attribute.STRING.slice(1, -1);
+      }
+    }
+  }
+
+  return null;
+}
+
+function isWhitespaceIgnorable(path, opts, name, content) {
   // If the whitespace sensitivity setting is "strict", then we can't ignore the
   // whitespace.
   if (opts.xmlWhitespaceSensitivity === "strict") {
@@ -38,16 +56,9 @@ function isWhitespaceIgnorable(opts, name, attributes, content) {
     return false;
   }
 
-  // If there is an xml:space attribute set to "preserve", then we can't ignore
-  // the whitespace.
-  if (
-    attributes.some(
-      (attribute) =>
-        attribute &&
-        attribute.Name === "xml:space" &&
-        attribute.STRING.slice(1, -1) === "preserve"
-    )
-  ) {
+  // If this element or an ancestor has an xml:space attribute set to
+  // "preserve", then we can't ignore the whitespace.
+  if (getXmlSpace(path) === "preserve") {
     return false;
   }
 
@@ -450,7 +461,7 @@ function printElement(path, opts, print) {
 
   const closeTag = group([SLASH_OPEN, END_NAME, END]);
 
-  if (isWhitespaceIgnorable(opts, Name, attribute, content)) {
+  if (isWhitespaceIgnorable(path, opts, Name, content)) {
     const fragments = path.call(
       () => printElementFragments(path, opts, print),
       "content"
